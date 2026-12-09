@@ -14,7 +14,7 @@ and the pre-run check through [CodyCBakerPhD/check-runner-action](https://github
 | --- | --- |
 | Run DANDI log extraction (then a restic snapshot of the cache) | Daily, 00:00 UTC |
 | Update log inventory (`s5cmd sync` of the S3 Inventory the extraction reads) | Sundays, 00:00 UTC |
-| Install DANDI extraction packages (creates the environment on Python 3.14 if needed; `recreate` rebuilds it; sets up restic) | Manual dispatch only |
+| Install DANDI extraction packages (creates the environment on Python 3.14 if needed and upgrades its packages, so `dandi` keeps up with the minimum client version the DANDI API requires; `recreate` rebuilds it on dispatch; sets up restic) | Saturdays, 03:00 UTC, and manual dispatch |
 | Update DANDI summaries | Sundays, Wednesdays and Saturdays, 06:00 UTC |
 | Update microscopy summaries (DANDI:000108) | Mondays, 06:00 UTC |
 | Update unassociated DANDI summaries | 1st of each month, 03:00 UTC |
@@ -30,7 +30,9 @@ The workflows work under `/mnt/s3-logs/dandi-s3-logs` on the runner's host, whic
 the workflows, so no repository variables are needed. The extraction and its restic snapshot use `tmp` as their
 temporary directory in place of `/tmp`.
 
-On a fresh runner, dispatching the install workflow downloads `uv` and creates the environment. It also sets up restic
+On a fresh runner, dispatching the install workflow downloads `uv` and creates the environment. Its weekly run then
+upgrades the packages in place. It fails at once, and emails, if another run holds the shared lock, and the next week's
+run tries again. It also sets up restic
 for the snapshots. It installs a pinned, checksum-verified binary at `snapshots/restic` when it is missing, and writes
 the `RESTIC_PASSWORD` secret to `snapshots/.restic-password`, which every restic step reads. The secret is first
 checked against an existing repository `snapshots/backups`, which is only initialized when it is missing. An existing
