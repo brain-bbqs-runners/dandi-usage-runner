@@ -32,7 +32,7 @@ temporary directory in place of `/tmp`.
 
 On a fresh runner, dispatching the install workflow downloads `uv` and creates the environment. Its weekly run then
 upgrades the packages in place. It fails at once, and emails, if another run holds the shared lock, and the next week's
-run tries again. It also sets up restic
+run tries again. The install also sets up restic
 for the snapshots. It installs a pinned, checksum-verified binary at `snapshots/restic` when it is missing, and writes
 the `RESTIC_PASSWORD` secret to `snapshots/.restic-password`, which every restic step reads. The secret is first
 checked against an existing repository `snapshots/backups`, which is only initialized when it is missing. An existing
