@@ -2,7 +2,9 @@
 name: Update microscopy summaries
 on:
   schedule:
-    - cron: "0 6 * * 1"
+    # The log inventory refreshes on Sundays, and extracting that week's logs can hold the only runner until Wednesday.
+    # GitHub cancels a job that waits 24 hours for a runner, whatever its `timeout-minutes`, so this runs on Thursdays.
+    - cron: "0 6 * * 4"
   workflow_dispatch:
 
 env:

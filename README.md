@@ -15,8 +15,8 @@ and the pre-run check through [CodyCBakerPhD/check-runner-action](https://github
 | Run DANDI log extraction (then a restic snapshot of the cache) | Daily, 00:00 UTC |
 | Update log inventory (`s5cmd sync` of the S3 Inventory the extraction reads) | Sundays, 00:00 UTC |
 | Install DANDI extraction packages (creates the environment on Python 3.14 if needed and upgrades its packages, so `dandi` keeps up with the minimum client version the DANDI API requires; `recreate` rebuilds it on dispatch; sets up restic) | Saturdays, 03:00 UTC, and manual dispatch |
-| Update DANDI summaries | Sundays, Wednesdays and Saturdays, 06:00 UTC |
-| Update microscopy summaries (DANDI:000108) | Mondays, 06:00 UTC |
+| Update DANDI summaries | Wednesdays and Saturdays, 06:00 UTC |
+| Update microscopy summaries (DANDI:000108) | Thursdays, 06:00 UTC, once the extraction of the week's logs has freed the runner |
 | Update unassociated DANDI summaries | 1st of each month, 03:00 UTC |
 | Scan DANDI extraction cache for excluded IPs (`validate excluded`, which fails, and so emails, if the cache still holds their requests) | Manual dispatch only |
 | Remove excluded IPs from DANDI extraction cache (restic snapshot, then `reset excluded`, then `validate excluded`, which must come back clean; the removal is permanent, so un-excluding an IP later needs a full re-extraction) | Manual dispatch only |
@@ -24,6 +24,8 @@ and the pre-run check through [CodyCBakerPhD/check-runner-action](https://github
 ## Configuration
 
 A self-hosted runner with the labels `typhon` and `dandi` must be registered to this repository.
+One runner takes every job in turn. GitHub cancels a job that has waited 24 hours for it, and `timeout-minutes` only
+counts once the job has started, so it does not extend that wait.
 
 The workflows work under `/mnt/s3-logs/dandi-s3-logs` on the runner's host, which holds `uv`, the environment (`env`),
 `extraction_cache`, `inventory`, `flocks`, `snapshots`, `tmp` and the `access-summaries` clone. The path is written into
