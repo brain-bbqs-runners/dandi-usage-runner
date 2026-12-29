@@ -15,7 +15,7 @@ and the pre-run check through [CodyCBakerPhD/check-runner-action](https://github
 | Run DANDI log extraction (then a restic snapshot of the cache) | Daily, 00:00 UTC |
 | Update log inventory (`s5cmd sync` of the S3 Inventory the extraction reads) | Sundays, 00:00 UTC |
 | Install DANDI extraction packages (creates the environment on Python 3.14 if needed and upgrades its packages, so `dandi` keeps up with the minimum client version the DANDI API requires; `recreate` rebuilds it on dispatch; sets up restic) | Saturdays, 03:00 UTC, and manual dispatch |
-| Update DANDI summaries | Sundays, Wednesdays and Saturdays, 06:00 UTC |
+| Update DANDI summaries | Wednesdays and Saturdays, 06:00 UTC |
 | Update microscopy summaries (DANDI:000108) | Thursdays, 06:00 UTC, once the extraction of the week's logs has freed the runner |
 | Update unassociated DANDI summaries | 1st of each month, 03:00 UTC |
 | Scan DANDI extraction cache for excluded IPs (`validate excluded`, which fails, and so emails, if the cache still holds their requests) | Manual dispatch only |

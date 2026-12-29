@@ -2,7 +2,9 @@ name: Update DANDI summaries
 
 on:
   schedule:
-    - cron: "0 6 * * 0/3"
+    # Not on Sundays, when the extraction of the week's logs can hold the only runner for days. GitHub cancels a job that
+    # waits 24 hours for a runner, and Saturday's run already covers everything extracted before then.
+    - cron: "0 6 * * 3,6"
   workflow_dispatch:
 
 concurrency:
