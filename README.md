@@ -26,7 +26,9 @@ and the pre-run check through [CodyCBakerPhD/check-runner-action](https://github
 A self-hosted runner with the labels `typhon` and `dandi` must be registered to this repository.
 One runner takes every job in turn. GitHub cancels a job that has waited 24 hours for it, and `timeout-minutes` only
 counts once the job has started, so it does not extend that wait. The extraction is therefore split into runs of 50,000
-logs, and a backlog is worked off over several of them.
+logs, and a backlog is worked off over several of them. That limit is tuned to keep a run to about 12 hours at worst,
+plus the snapshot, based on the 5 to 70 minutes that each batch of 5,000 logs took from November to December 2026. The
+job's own limit of 2 days only catches a stuck run.
 
 To end an extraction early, create `extraction_cache/extraction/.stop_extraction` under the base path. The run finishes
 its current batch and exits cleanly. Delete the file afterwards, since later runs also stop while it exists. Cancelling
