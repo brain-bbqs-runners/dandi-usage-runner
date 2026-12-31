@@ -29,8 +29,9 @@ counts once the job has started, so it does not extend that wait.
 
 The workflows work under `/mnt/s3-logs/dandi-s3-logs` on the runner's host, which holds `uv`, the environment (`env`),
 `extraction_cache`, `inventory`, `flocks`, `snapshots`, `tmp` and the `access-summaries` clone. The path is written into
-the workflows, so no repository variables are needed. The extraction and its restic snapshot use `tmp` as their
-temporary directory in place of `/tmp`.
+the workflows, so no repository variables are needed. The restic snapshot after the extraction uses
+`tmp` as its temporary directory. The extraction itself uses `/tmp/dandi-s3-logs`, since `/tmp` is on SSDs and the base
+path is on hard disks, which handle its many small files slowly.
 
 On a fresh runner, dispatching the install workflow downloads `uv` and creates the environment. Its weekly run then
 upgrades the packages in place. It fails at once, and emails, if another run holds the shared lock, and the next week's
