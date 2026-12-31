@@ -2,7 +2,9 @@ name: Run DANDI log extraction
 
 on:
   schedule:
-    - cron: "0 0 * * *"
+    # Each run takes a limited number of logs, so that the only runner is free for the other jobs in between. A job that
+    # waits 24 hours for the runner is cancelled by GitHub, and a run cut off by its time limit can lose its last batch.
+    - cron: "0 */6 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -28,7 +30,9 @@ jobs:
     needs: CheckTyphon
     name: Process access logs
     runs-on: [self-hosted, typhon, dandi]
-    timeout-minutes: 7200  # 5 days, the documented maximum for self-hosted runners
+    # 2 days, about four times the longest expected run (see `--limit` below). Kept generous because a run that is cut
+    # off can lose its last batch, so this only catches a stuck job and is not a way to shorten runs.
+    timeout-minutes: 2880
 
     steps:
       # The extraction downloads each batch of raw logs into a temporary directory, and restic writes its pack
@@ -37,6 +41,8 @@ jobs:
       - name: Create temporary directory
         run: mkdir -p ${{ env.S3_LOG_BASE_PATH }}/tmp
 
+      # `--limit` is tuned to keep a run to about 12 hours at worst. It is 10 batches of 5,000 logs, which took between 5
+      # and 70 minutes each from November to December 2026. Retune it if the time per batch in the log changes much.
       - name: Run primary S3 log extraction
         uses: CodyCBakerPhD/dandi-s3-logs-action/run-command@v3
         env:
@@ -44,7 +50,7 @@ jobs:
           TMPDIR: "${{ env.S3_LOG_BASE_PATH }}/tmp"
         with:
           command: extract s3://dandiarchive-logs
-          flags: --mode remote --inventory ${{ env.S3_LOG_BASE_PATH }}/inventory --cache ${{ env.S3_LOG_BASE_PATH }}/extraction_cache --limit 1000000
+          flags: --mode remote --inventory ${{ env.S3_LOG_BASE_PATH }}/inventory --cache ${{ env.S3_LOG_BASE_PATH }}/extraction_cache --limit 50000
           flock-file: ${{ env.S3_LOG_BASE_PATH }}/flocks/s3logextraction.lock
           env-path: ${{ env.S3_LOG_BASE_PATH }}/env
           uv-path: ${{ env.S3_LOG_BASE_PATH }}/uv
