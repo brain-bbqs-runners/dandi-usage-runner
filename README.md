@@ -18,6 +18,7 @@ and the pre-run check through [CodyCBakerPhD/check-runner-action](https://github
 | Update DANDI summaries | Wednesdays and Saturdays, 06:00 UTC |
 | Update microscopy summaries (DANDI:000108) | Thursdays, 06:00 UTC, once the extraction of the week's logs has freed the runner |
 | Update unassociated DANDI summaries | 1st of each month, 03:00 UTC |
+| Clean DANDI extraction temporary files (fails, and so emails, while a cut-off extraction's leftovers remain, and deletes them once they are 14 days old) | Fridays, 06:00 UTC |
 | Scan DANDI extraction cache for excluded IPs (`validate excluded`, which fails, and so emails, if the cache still holds their requests) | Manual dispatch only |
 | Remove excluded IPs from DANDI extraction cache (restic snapshot, then `reset excluded`, then `validate excluded`, which must come back clean; the removal is permanent, so un-excluding an IP later needs a full re-extraction) | Manual dispatch only |
 
@@ -36,8 +37,9 @@ the job instead can leave logs marked as extracted whose output never reached th
 
 The workflows work under `/mnt/s3-logs/dandi-s3-logs` on the runner's host, which holds `uv`, the environment (`env`),
 `extraction_cache`, `inventory`, `flocks`, `snapshots`, `tmp` and the `access-summaries` clone. The path is written into
-the workflows, so no repository variables are needed. The extraction and its restic snapshot use `tmp` as their
-temporary directory in place of `/tmp`.
+the workflows, so no repository variables are needed. The restic snapshot after the extraction uses
+`tmp` as its temporary directory. The extraction itself uses `/tmp/dandi-s3-logs`, since `/tmp` is on SSDs and the base
+path is on hard disks, which handle its many small files slowly.
 
 On a fresh runner, dispatching the install workflow downloads `uv` and creates the environment. Its weekly run then
 upgrades the packages in place. It fails at once, and emails, if another run holds the shared lock, and the next week's

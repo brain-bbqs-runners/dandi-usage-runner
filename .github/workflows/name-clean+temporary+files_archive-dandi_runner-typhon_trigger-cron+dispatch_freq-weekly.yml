@@ -1,0 +1,86 @@
+name: Clean DANDI extraction temporary files
+
+on:
+  schedule:
+    - cron: "0 6 * * 5"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  S3_LOG_BASE_PATH: "/mnt/s3-logs/dandi-s3-logs"
+  EXTRACTION_TEMPORARY_PATH: "/tmp/dandi-s3-logs"
+
+jobs:
+  CheckTyphon:
+    name: Pre-run Check
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    steps:
+      - name: Cancel if offline
+        uses: CodyCBakerPhD/check-runner-action@v1
+        with:
+          labels: typhon,dandi
+          token: ${{ secrets._GITHUB_API_KEY }}
+
+  CleanTemporaryFiles:
+    needs: CheckTyphon
+    name: Clean temporary files
+    runs-on: [self-hosted, typhon, dandi]
+    timeout-minutes: 360
+
+    steps:
+      # An extraction removes its own `s3logextraction-*` directory when it ends, so any that exist while none is running
+      # were left by a run that was cut off. They can hold the only copy of output that never reached the cache, so the
+      # job fails, and so emails, while there are recent ones, and only deletes those untouched for the retention period.
+      - name: Delete old leftovers and report recent ones
+        env:
+          LOCK_FILE: ${{ env.S3_LOG_BASE_PATH }}/flocks/s3logextraction.lock
+          RETENTION_DAYS: "14"
+        run: |
+          exec 9>>"$LOCK_FILE"
+          if ! flock -n 9; then
+            echo "::notice::Another job holds the extraction lock, so nothing was checked."
+            exit 0
+          fi
+
+          directories=()
+          for directory in "$EXTRACTION_TEMPORARY_PATH" "$S3_LOG_BASE_PATH/tmp"; do
+            if [ -d "$directory" ]; then directories+=("$directory"); fi
+          done
+          if [ "${#directories[@]}" -eq 0 ]; then exit 0; fi
+
+          leftovers=(-mindepth 1 -maxdepth 1 -type d -name 's3logextraction-*')
+          echo "Deleting leftovers untouched for more than $RETENTION_DAYS days:"
+          find "${directories[@]}" "${leftovers[@]}" -mtime "+$RETENTION_DAYS" -print -exec rm -rf {} +
+
+          remaining=$(find "${directories[@]}" "${leftovers[@]}" -printf '%TF %p\n')
+          if [ -n "$remaining" ]; then
+            echo "$remaining"
+            echo "::error::An extraction was cut off and left the directories listed above. Recover their output if needed."
+            exit 1
+          fi
+          echo "No leftovers remain."
+
+  NotifyOnFailure:
+    # A job that times out, or waits a day in the queue for the runner, ends as cancelled rather than failed
+    if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    needs: [CheckTyphon, CleanTemporaryFiles]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send email notification on failure
+        uses: dawidd6/action-send-mail@v17
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          subject: "DANDI extraction left temporary files, or their cleanup failed (Typhon CRON)"
+          to: cody.c.baker.phd@gmail.com  # Add more with comma separation (no spaces)
+          from: Typhon CRON <${{ secrets.MAIL_USERNAME }}>
+          body: |
+            An extraction that was cut off may have left output that never reached the cache, or the weekly check could not
+            run. Leftovers are deleted once they are 14 days old. Please check the log at
+            https://github.com/brain-bbqs-runners/dandi-usage-runner/actions/workflows/name-clean+temporary+files_archive-dandi_runner-typhon_trigger-cron+dispatch_freq-weekly.yml

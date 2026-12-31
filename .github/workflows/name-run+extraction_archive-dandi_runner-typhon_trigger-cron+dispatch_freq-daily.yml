@@ -13,6 +13,7 @@ concurrency:
 
 env:
   S3_LOG_BASE_PATH: "/mnt/s3-logs/dandi-s3-logs"
+  EXTRACTION_TEMPORARY_PATH: "/tmp/dandi-s3-logs"
 
 jobs:
   CheckTyphon:
@@ -35,11 +36,12 @@ jobs:
     timeout-minutes: 2880
 
     steps:
-      # The extraction downloads each batch of raw logs into a temporary directory, and restic writes its pack
-      # files to one, so both are pointed at the base path rather than /tmp through TMPDIR. The directory has to
-      # exist, since Python falls back to /tmp without saying so when TMPDIR names a missing one.
-      - name: Create temporary directory
-        run: mkdir -p ${{ env.S3_LOG_BASE_PATH }}/tmp
+      # The extraction downloads each batch of raw logs into a temporary directory, and its workers write about a million
+      # small files there per batch. The base path is on hard disks, which handle those slowly, so TMPDIR points the
+      # extraction at /tmp, which is on the SSDs. Restic's large pack files stay on the base path. Both directories have
+      # to exist, since Python falls back to /tmp without saying so when TMPDIR names a missing one.
+      - name: Create temporary directories
+        run: mkdir -p ${{ env.EXTRACTION_TEMPORARY_PATH }} ${{ env.S3_LOG_BASE_PATH }}/tmp
 
       # `--limit` is tuned to keep a run to about 12 hours at worst. It is 10 batches of 5,000 logs, which took between 5
       # and 70 minutes each from November to December 2026. Retune it if the time per batch in the log changes much.
@@ -47,7 +49,7 @@ jobs:
         uses: CodyCBakerPhD/dandi-s3-logs-action/run-command@v3
         env:
           DUCT_OUTPUT_PREFIX: "${{ env.S3_LOG_BASE_PATH }}/extraction_cache/.duct/{datetime}"
-          TMPDIR: "${{ env.S3_LOG_BASE_PATH }}/tmp"
+          TMPDIR: "${{ env.EXTRACTION_TEMPORARY_PATH }}"
         with:
           command: extract s3://dandiarchive-logs
           flags: --mode remote --inventory ${{ env.S3_LOG_BASE_PATH }}/inventory --cache ${{ env.S3_LOG_BASE_PATH }}/extraction_cache --limit 50000
