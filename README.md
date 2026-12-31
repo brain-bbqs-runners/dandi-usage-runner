@@ -12,7 +12,7 @@ and the pre-run check through [CodyCBakerPhD/check-runner-action](https://github
 
 | Workflow | Schedule |
 | --- | --- |
-| Run DANDI log extraction (then a restic snapshot of the cache) | Daily, 00:00 UTC |
+| Run DANDI log extraction (up to 50,000 logs per run, then a restic snapshot of the cache) | Every 6 hours |
 | Update log inventory (`s5cmd sync` of the S3 Inventory the extraction reads) | Sundays, 00:00 UTC |
 | Install DANDI extraction packages (creates the environment on Python 3.14 if needed and upgrades its packages, so `dandi` keeps up with the minimum client version the DANDI API requires; `recreate` rebuilds it on dispatch; sets up restic) | Saturdays, 03:00 UTC, and manual dispatch |
 | Update DANDI summaries | Wednesdays and Saturdays, 06:00 UTC |
@@ -25,7 +25,12 @@ and the pre-run check through [CodyCBakerPhD/check-runner-action](https://github
 
 A self-hosted runner with the labels `typhon` and `dandi` must be registered to this repository.
 One runner takes every job in turn. GitHub cancels a job that has waited 24 hours for it, and `timeout-minutes` only
-counts once the job has started, so it does not extend that wait.
+counts once the job has started, so it does not extend that wait. The extraction is therefore split into runs of 50,000
+logs, and a backlog is worked off over several of them.
+
+To end an extraction early, create `extraction_cache/extraction/.stop_extraction` under the base path. The run finishes
+its current batch and exits cleanly. Delete the file afterwards, since later runs also stop while it exists. Cancelling
+the job instead can leave logs marked as extracted whose output never reached the cache.
 
 The workflows work under `/mnt/s3-logs/dandi-s3-logs` on the runner's host, which holds `uv`, the environment (`env`),
 `extraction_cache`, `inventory`, `flocks`, `snapshots`, `tmp` and the `access-summaries` clone. The path is written into

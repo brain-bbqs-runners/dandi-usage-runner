@@ -2,7 +2,9 @@ name: Run DANDI log extraction
 
 on:
   schedule:
-    - cron: "0 0 * * *"
+    # Each run takes a limited number of logs, so that the only runner is free for the other jobs in between. A job that
+    # waits 24 hours for the runner is cancelled by GitHub, and a run cut off by the 5-day limit can lose its last batch.
+    - cron: "0 */6 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -44,7 +46,7 @@ jobs:
           TMPDIR: "${{ env.S3_LOG_BASE_PATH }}/tmp"
         with:
           command: extract s3://dandiarchive-logs
-          flags: --mode remote --inventory ${{ env.S3_LOG_BASE_PATH }}/inventory --cache ${{ env.S3_LOG_BASE_PATH }}/extraction_cache --limit 1000000
+          flags: --mode remote --inventory ${{ env.S3_LOG_BASE_PATH }}/inventory --cache ${{ env.S3_LOG_BASE_PATH }}/extraction_cache --limit 50000
           flock-file: ${{ env.S3_LOG_BASE_PATH }}/flocks/s3logextraction.lock
           env-path: ${{ env.S3_LOG_BASE_PATH }}/env
           uv-path: ${{ env.S3_LOG_BASE_PATH }}/uv
