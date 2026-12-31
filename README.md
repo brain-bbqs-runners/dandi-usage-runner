@@ -18,6 +18,7 @@ and the pre-run check through [CodyCBakerPhD/check-runner-action](https://github
 | Update DANDI summaries | Wednesdays and Saturdays, 06:00 UTC |
 | Update microscopy summaries (DANDI:000108) | Thursdays, 06:00 UTC, once the extraction of the week's logs has freed the runner |
 | Update unassociated DANDI summaries | 1st of each month, 03:00 UTC |
+| Clean DANDI extraction temporary files (fails, and so emails, while a cut-off extraction's leftovers remain, and deletes them once they are 14 days old) | Fridays, 06:00 UTC |
 | Scan DANDI extraction cache for excluded IPs (`validate excluded`, which fails, and so emails, if the cache still holds their requests) | Manual dispatch only |
 | Remove excluded IPs from DANDI extraction cache (restic snapshot, then `reset excluded`, then `validate excluded`, which must come back clean; the removal is permanent, so un-excluding an IP later needs a full re-extraction) | Manual dispatch only |
 
